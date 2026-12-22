@@ -1,6 +1,7 @@
 package notifications
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -391,9 +392,19 @@ func (s *EmailSender) Send(ctx context.Context, jctx *jobdef.JobContext, payload
 			"invalid", email.RedactAddresses(invalid))
 	}
 
-	emailAddresses = valid
-	if len(emailAddresses) == 0 {
+	if len(valid) == 0 {
 		return ErrNoValidRecipients
+	}
+
+	// Filtered before the loop: a refusal by the sender would end the job for
+	// the recipients after this one.
+	emailAddresses, hadSeed := email.WithoutSeedAddress(valid)
+	if len(emailAddresses) == 0 {
+		return email.ErrSeedAddress
+	}
+
+	if hadSeed {
+		jctx.Logger.WarnContext(ctx, "Email notification: skipping the default admin address, change it to receive emails")
 	}
 
 	prefix, _ := payload.Integration.Settings["subject_prefix"].(string)
@@ -833,8 +844,9 @@ func buildIncidentViewModel(
 		// Branding: the org's name and logo, when the job runner could resolve
 		// them. base.html reads OrgLogoURL/BrandName through a nil-tolerant
 		// helper, so empty strings simply mean "wear the SolidPing logo".
-		"OrgName":        payload.OrgName,
-		"BrandName":      payload.OrgName,
+		// An org without a name goes by its slug, as in ApplyOrgBranding.
+		"OrgName":        cmp.Or(payload.OrgName, payload.OrgSlug),
+		"BrandName":      cmp.Or(payload.OrgName, payload.OrgSlug),
 		"OrgLogoURL":     payload.OrgLogoURL,
 		"CheckName":      checkName,
 		"CheckType":      payload.Check.Type,

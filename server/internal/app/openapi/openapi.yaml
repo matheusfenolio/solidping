@@ -9781,7 +9781,7 @@ paths:
             type: boolean
         - name: sourceCheckUid
           in: query
-          description: The rows a check with discovery on found. Admin only.
+          description: The rows a check with discovery on found, by check UID or slug. Admin only.
           schema:
             type: string
         - name: fromScans
@@ -9806,6 +9806,12 @@ paths:
                     type: array
                     items:
                       $ref: "#/components/schemas/DiscoveredCheck"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
     delete:
       tags: [Discovery]
       summary: Dismiss a whole group of discovered checks
@@ -9834,6 +9840,8 @@ paths:
       responses:
         "204":
           description: Group dismissed
+        "400":
+          $ref: "#/components/responses/ValidationError"
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":
@@ -9940,7 +9948,7 @@ paths:
         - $ref: "#/components/parameters/OrgPath"
         - name: checkUid
           in: query
-          description: Only this check
+          description: Only this check, by UID or slug
           schema:
             type: string
       responses:
@@ -9957,6 +9965,8 @@ paths:
                       $ref: "#/components/schemas/DiscoverySource"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   /api/v1/orgs/{org}/checks/{checkUid}/discovery/run:
     post:
@@ -18046,6 +18056,16 @@ components:
             degraded detection is not evaluated for this check. New checks are
             on; every check that predates the feature is off. Turning it off
             resolves the check's open degraded incident, if any.
+        inverted:
+          type: boolean
+          default: false
+          description: >-
+            Flips the meaning of the check's condition (issue #1732): up
+            reports as down, down and timeout report as up, warning reports as
+            down, error stays error. The flip applies at save time, so results
+            and incidents carry the flipped status while the raw verdict stays
+            available in the result output. Defaults to false. Note that a
+            timeout counts as healthy (reports up) on an inverted check.
         flapBackoffFactor:
           type: integer
           minimum: 1
@@ -18633,6 +18653,14 @@ components:
             degraded detection is not evaluated for this check. New checks are
             on; every check that predates the feature is off. Turning it off
             resolves the check's open degraded incident, if any.
+        inverted:
+          type: boolean
+          default: false
+          description: >-
+            Flips the meaning of the check's condition (issue #1732): up
+            reports as down, down and timeout report as up, warning reports as
+            down, error stays error. Defaults to false. Note that a timeout
+            counts as healthy (reports up) on an inverted check.
         flapBackoffFactor:
           type: integer
           minimum: 1
@@ -18850,6 +18878,13 @@ components:
             degraded detection is not evaluated for this check. New checks are
             on; every check that predates the feature is off. Turning it off
             resolves the check's open degraded incident, if any. Omit to leave unchanged.
+        inverted:
+          type: boolean
+          description: >-
+            Flips the meaning of the check's condition (issue #1732): up
+            reports as down, down and timeout report as up, warning reports as
+            down, error stays error. The flip applies from the next saved
+            result; existing history keeps its meaning. Omit to leave unchanged.
         flapBackoffFactor:
           type: integer
           minimum: 1
@@ -18879,6 +18914,16 @@ components:
             Sent explicitly by import/apply: `null` moves a check back to the
             organization default; omit to leave unchanged.
           example: 3600
+        inverted:
+          type: boolean
+          default: false
+          description: >-
+            Flips the meaning of the check's condition (issue #1732): up
+            reports as down, down and timeout report as up, warning reports as
+            down, error stays error. Defaults to false on create; on update
+            the flip applies from the next saved result. Omit to leave
+            unchanged. Note that a timeout counts as healthy (reports up) on
+            an inverted check.
         tracerouteOnFailure:
           type: string
           enum: [inherit, "on", "off"]
