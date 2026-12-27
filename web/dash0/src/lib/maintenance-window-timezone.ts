@@ -79,7 +79,25 @@ export function defaultBrowserTimezone(): string {
 // a minimal list when Intl.supportedValuesOf is unavailable (older engines).
 const TIMEZONE_FALLBACK = ["UTC"];
 
-export function getTimezones(): string[] {
+// Pure list builder behind the shared TimezoneCombobox. Real browsers do not
+// include the bare "UTC" entry in Intl.supportedValuesOf("timeZone"), but the
+// form promises a UTC option; always put it first, keep the rest sorted, and
+// make sure the currently selected value is present even when the runtime
+// omits it (some engines list exotic subsets).
+export function timezoneOptions(
+  supported: string[],
+  current?: string,
+): string[] {
+  const set = new Set<string>(supported);
+  set.add("UTC");
+  if (current) set.add(current);
+  const rest = [...set]
+    .filter((tz) => tz !== "UTC")
+    .sort((a, b) => a.localeCompare(b));
+  return ["UTC", ...rest];
+}
+
+export function supportedTimezones(): string[] {
   const intl = Intl as typeof Intl & {
     supportedValuesOf?: (k: string) => string[];
   };
@@ -90,6 +108,10 @@ export function getTimezones(): string[] {
     // fall through to the fallback list
   }
   return TIMEZONE_FALLBACK;
+}
+
+export function getTimezones(): string[] {
+  return timezoneOptions(supportedTimezones());
 }
 
 export interface ZonedInput {

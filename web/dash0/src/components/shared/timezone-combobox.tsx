@@ -2,7 +2,10 @@ import { useMemo, useState } from "react";
 import { Command } from "cmdk";
 import { Check, ChevronsUpDown } from "lucide-react";
 
-import { getTimezones } from "@/lib/maintenance-window-timezone";
+import {
+  supportedTimezones,
+  timezoneOptions,
+} from "@/lib/maintenance-window-timezone";
 import { Button } from "@/components/ui/button";
 import {
   Popover,
@@ -36,7 +39,10 @@ export function TimezoneCombobox({
   testId,
 }: TimezoneComboboxProps) {
   const [open, setOpen] = useState(false);
-  const timezones = useMemo(() => getTimezones(), []);
+  const timezones = useMemo(
+    () => timezoneOptions(supportedTimezones(), value),
+    [value],
+  );
 
   return (
     <Popover open={open} onOpenChange={setOpen}>

@@ -4,6 +4,8 @@ import {
   defaultEndInput,
   defaultStartInput,
   formatUtcEquivalent,
+  getTimezones,
+  timezoneOptions,
   utcToZonedInput,
   zonedInputToUtc,
 } from "./maintenance-window-timezone";
@@ -119,5 +121,54 @@ describe("wall-clock defaults", () => {
 
   it("defaultEndInput is Start + 30 minutes", () => {
     expect(defaultEndInput("2026-03-01T09:05")).toBe("2026-03-01T09:35");
+  });
+});
+
+describe("timezoneOptions", () => {
+  // Typical real-browser output: Intl.supportedValuesOf("timeZone") contains
+  // Area/Location zones but NOT the bare "UTC" entry.
+  const BROWSER_LIKE = [
+    "America/New_York",
+    "Europe/Paris",
+    "Asia/Tokyo",
+  ];
+
+  it("always includes UTC first, even when supportedValuesOf omits it", () => {
+    const options = timezoneOptions(BROWSER_LIKE);
+    expect(options[0]).toBe("UTC");
+    expect(options).toContain("UTC");
+    expect(options).toContain("Europe/Paris");
+  });
+
+  it("sorts the remaining zones alphabetically", () => {
+    expect(timezoneOptions(BROWSER_LIKE)).toEqual([
+      "UTC",
+      "America/New_York",
+      "Asia/Tokyo",
+      "Europe/Paris",
+    ]);
+  });
+
+  it("deduplicates when the runtime already lists UTC", () => {
+    const options = timezoneOptions([...BROWSER_LIKE, "UTC", "UTC"]);
+    expect(options[0]).toBe("UTC");
+    expect(options.filter((tz) => tz === "UTC")).toHaveLength(1);
+  });
+
+  it("includes the currently selected value even if missing from the runtime list", () => {
+    const options = timezoneOptions(BROWSER_LIKE, "Pacific/Chatham");
+    expect(options).toContain("Pacific/Chatham");
+    expect(options.filter((tz) => tz === "Pacific/Chatham")).toHaveLength(1);
+  });
+
+  it("works on the minimal fallback list", () => {
+    expect(timezoneOptions(["UTC"])).toEqual(["UTC"]);
+  });
+
+  it("getTimezones on the real runtime includes UTC exactly once", () => {
+    const real = getTimezones();
+    expect(real[0]).toBe("UTC");
+    expect(real.filter((tz) => tz === "UTC")).toHaveLength(1);
+    expect(real).toContain("Europe/Paris");
   });
 });
