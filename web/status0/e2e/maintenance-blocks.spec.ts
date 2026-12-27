@@ -47,7 +47,9 @@ const HOUR = 3600_000;
 async function seedPage(request: APIRequestContext): Promise<Seed> {
   const { org, token } = await login(request);
   const auth = { Authorization: `Bearer ${token}` };
-  const suffix = Date.now().toString().slice(-8);
+  // Same-millisecond workers under fullyParallel can collide on a Date.now()
+  // suffix; use a random token like dash0's uniqueStamp().
+  const suffix = crypto.randomUUID().replace(/-/g, "").slice(0, 12);
   const created: string[] = [];
 
   const post = async (path: string, data: Json): Promise<Json> => {
@@ -186,7 +188,7 @@ test.describe("Public status page - maintenance blocks", () => {
     }
 
     const now = Date.now();
-    const suffix = Date.now().toString().slice(-8);
+    const suffix = crypto.randomUUID().replace(/-/g, "").slice(0, 12);
     const created: string[] = [];
     for (const [title, start] of [
       [`E2E open ongoing ${suffix}`, now - 30 * 60_000],
