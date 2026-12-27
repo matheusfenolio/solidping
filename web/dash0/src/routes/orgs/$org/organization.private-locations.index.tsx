@@ -67,12 +67,13 @@ import {
   browserCapability,
 } from "@/components/shared/browser-capability";
 import { AgentSystemCell } from "@/components/shared/agent-system";
+import { AgentUptime } from "@/components/shared/agent-uptime";
 import { AgentVersionCell, followsServerVersion, isAgentOutdated, isAgentUnsupported } from "@/components/shared/agent-version";
 import { LiveDurationAgo } from "@/components/shared/relative-time";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { RegionKeyCell } from "@/components/shared/region-key-cell";
 import { SecretText } from "@/components/ui/secret-text";
-import { agentImage } from "@/lib/agent-image";
+import { AgentInstallOptions } from "@/components/shared/agent-install-options";
 import { formatDuration } from "@/lib/period-estimate";
 import { copyTextOrToast } from "@/lib/clipboard";
 import { isValidPrivateLocationSlug } from "@/lib/private-location-slug";
@@ -491,18 +492,6 @@ function RegionsCard({ org }: { org: string }) {
 
 // TokenRevealDialog shows a freshly minted enrollment token EXACTLY ONCE —
 // the server stores only its hash and can never display it again.
-// The enrollment command shown once a token is minted: a shell command the
-// operator copies verbatim, not UI copy.
-function dockerRunCommand(serverUrl: string, token: string, image: string): string {
-  return `docker run -d --name solidping-agent \\
-  --restart unless-stopped \\
-  -v agent-data:/data \\
-  -e SP_NODE_ROLE=agent \\
-  -e SP_AGENT_SERVER_URL=${serverUrl} \\
-  -e SP_AGENT_ENROLLMENT_TOKEN=${token} \\
-  ${image}`;
-}
-
 function TokenRevealDialog({
   minted,
   onClose,
@@ -512,8 +501,6 @@ function TokenRevealDialog({
 }) {
   const { t } = useTranslation(["org"]);
   const [copied, setCopied] = useState(false);
-  const { data: versionData } = useVersion();
-  const { image } = agentImage(versionData?.version, window.location.origin);
 
   const copy = async () => {
     if (!minted) return;
@@ -524,7 +511,7 @@ function TokenRevealDialog({
 
   return (
     <Dialog open={!!minted} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent>
+      <DialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle>{t("privateLocations.token.title", "Enrollment token")}</DialogTitle>
           <DialogDescription>
@@ -553,16 +540,8 @@ function TokenRevealDialog({
                 {copied ? <CheckIcon className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
               </Button>
             </div>
-            <p className="text-xs text-muted-foreground">
-              {t("privateLocations.token.run", "Run the agent with:")}
-            </p>
-            <SecretText
-              as="pre"
-              className="max-w-full overflow-x-auto rounded bg-muted p-2 text-xs"
-              data-testid="docker-run-command"
-            >
-              {dockerRunCommand(window.location.origin, minted.token, image)}
-            </SecretText>
+            <p className="text-sm font-medium">{t("privateLocations.token.run", "Run the agent with:")}</p>
+            <AgentInstallOptions token={minted.token} />
           </div>
         )}
       </DialogContent>
@@ -720,6 +699,12 @@ function AgentsCard({ org }: { org: string }) {
                           )}
                         </span>
                       </div>
+                      <AgentUptime
+                        online={agent.online}
+                        startedAt={agent.startedAt}
+                        startReason={agent.startReason}
+                        data-testid={`agent-uptime-${agent.uid}`}
+                      />
                       {agent.maxIdleSeconds ? (
                         <div
                           className="mt-1 text-xs"

@@ -111,8 +111,16 @@ test.describe("Private locations", () => {
     await expect(minted).toContainText("spe_");
 
     // Regression guard (spec 2026-07-20-02): the token <code> and the
-    // docker <pre> must stay within the dialog's box — no grid blowout.
-    await assertContainedWithinDialog(page, ["minted-token", "docker-run-command"]);
+    // install snippets must stay within the dialog's box — no grid blowout.
+    await assertContainedWithinDialog(page, ["minted-token", "wizard-snippet-docker-run"]);
+
+    // The same install options as the register wizard, token included.
+    const secret = (await minted.textContent())?.trim() ?? "";
+    for (const option of ["docker-compose", "linux", "kubernetes"]) {
+      await page.getByTestId(`wizard-tab-${option}`).click();
+      await expect(page.getByTestId(`wizard-snippet-${option}`)).toContainText(secret);
+      await assertContainedWithinDialog(page, [`wizard-snippet-${option}`]);
+    }
 
     // Close the reveal dialog; the pending-token list shows the token row
     // WITHOUT the secret.
@@ -158,7 +166,7 @@ test.describe("Private locations", () => {
     // desktop test above, but at a mobile viewport width, where the dialog
     // itself is narrower and any grid-blowout bleed would be even more
     // visible relative to the screen.
-    await assertContainedWithinDialog(page, ["minted-token", "docker-run-command"]);
+    await assertContainedWithinDialog(page, ["minted-token", "wizard-snippet-docker-run"]);
   });
 
   // Regression guard for spec 2026-08-13-07: the "Last seen" agent cell
@@ -191,6 +199,8 @@ test.describe("Private locations", () => {
       enrolledAt: new Date().toISOString(),
       lastSeenAt,
       online: true,
+      startedAt: new Date(Date.now() - 2 * 3600_000 - 60_000).toISOString(),
+      startReason: "crash",
     };
     const neverAgent = {
       uid: "e2e-neverseen-agent",
@@ -199,6 +209,7 @@ test.describe("Private locations", () => {
       fingerprint: "fp-never",
       status: "active",
       enrolledAt: new Date().toISOString(),
+      startedAt: new Date().toISOString(),
     };
 
     await page.route("**/api/v1/orgs/test/agents", async (route) => {
@@ -227,6 +238,10 @@ test.describe("Private locations", () => {
     // `online` flag (spec 2026-09-25-05).
     await expect(page.getByTestId(`agent-online-${seenAgent.uid}`)).toHaveAttribute("data-online", "true");
     await expect(page.getByTestId(`agent-online-${neverAgent.uid}`)).toHaveAttribute("data-online", "false");
+
+    // The uptime of the online agent, with a start nobody asked for in clear.
+    await expect(page.getByTestId(`agent-uptime-${seenAgent.uid}`)).toHaveText(/^Up 2h \d+m · crash$/);
+    await expect(page.getByTestId(`agent-uptime-${neverAgent.uid}`)).toHaveCount(0);
   });
 
   test("an agent below the minimum version shows an Outdated badge with a tooltip", async ({

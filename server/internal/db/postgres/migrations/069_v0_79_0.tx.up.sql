@@ -1,0 +1,44 @@
+-- v0.79.0 — Postgres migration.
+--
+-- Not in 068, which cannot run in a transaction on PostgreSQL.
+--
+--   SECTION: agent-start   workers.started_at / start_reason
+--   SECTION: slow-baseline   checks.slow_auto / slow_baseline / slow_baseline_at
+
+-- ==========================================================================
+-- SECTION: agent-start
+-- ==========================================================================
+alter table workers add column if not exists started_at   timestamptz;
+alter table workers add column if not exists start_reason text;
+
+--bun:split
+
+comment on column workers.started_at is 'When the agent behind this row started: the time its last description arrived minus the uptime it reported. NULL: not reported.';
+
+--bun:split
+
+comment on column workers.start_reason is 'Why the agent started, as it reported it: power-on, restart, update, crash, watchdog, brownout or unknown. NULL: not reported.';
+
+--bun:split
+
+-- ==========================================================================
+-- SECTION: slow-baseline
+--
+-- Spec 2026-12-26-04. slow_auto is false on every existing row: upgrading must never start
+-- notifying on its own. models.NewCheck sets it to true.
+-- ==========================================================================
+alter table checks add column if not exists slow_auto        boolean not null default false;
+alter table checks add column if not exists slow_baseline    jsonb;
+alter table checks add column if not exists slow_baseline_at timestamptz;
+
+--bun:split
+
+comment on column checks.slow_auto is 'The slow rule compares each probe with the usual response time of its region instead of slow_threshold_ms.';
+
+--bun:split
+
+comment on column checks.slow_baseline is 'Evaluator state: usual response time per region, {region: {usualMs, samples}}. NULL: never computed.';
+
+--bun:split
+
+comment on column checks.slow_baseline_at is 'Evaluator state: when slow_baseline was last computed. NULL: never computed.';

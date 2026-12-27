@@ -5,7 +5,7 @@ title: Types de contrôles
 
 # Types de contrôles
 
-SolidPing prend en charge **50 types de contrôles** répartis en plusieurs catégories pour
+SolidPing prend en charge **51 types de contrôles** répartis en plusieurs catégories pour
 surveiller vos services. Chaque type de contrôle dispose d'options de configuration et de
 capacités de validation spécifiques.
 
@@ -233,6 +233,33 @@ bodyAssertions:
         - { type: assertion, operator: eq, value: Degraded, ignoreCase: true }
     - { type: assertion, operator: not_contains, value: "at System." }
 ```
+
+##### Détecter une page défigurée {#detect-a-defaced-page}
+
+*Depuis v0.79.*
+
+Une page défigurée (*defacement*) répond en général toujours `200`, donc un contrôle qui ne
+regarde que le code de statut reste disponible. L'exemple **Website defacement** refuse
+15 phrases laissées par les attaquants, comme « hacked by », avec une assertion
+`not_contains` par phrase :
+
+1. Dans le formulaire d'un nouveau contrôle HTTP, cliquez sur **Charger un exemple…** et
+   choisissez **Website defacement**.
+2. Remplacez l'URL, le nom et le slug (sous **Organisation**) par les vôtres.
+3. Sous **Avancé**, retirez les phrases que vos propres pages utilisent. Un site
+   d'actualité ou un blog de sécurité peut légitimement écrire « hacked by ».
+4. Dans le même groupe, ajoutez une assertion `contains` sur un texte toujours présent sur
+   votre page, comme son pied de page. Elle détecte une page remplacée par un contenu
+   qu'aucune liste de phrases ne connaît.
+
+Quand le contrôle passe en panne, le résultat montre quelle phrase a été trouvée, et la
+réponse est conservée comme preuve.
+
+Le contrôle ne voit pas :
+
+- le texte dans une image, ni le texte ajouté par JavaScript ;
+- une phrase coupée par des balises HTML ou écrite avec des entités HTML ;
+- les pages autres que celle qu'il demande.
 
 ##### Assertions JSONPath (`json_path_assertions`) {#jsonpath-assertions-json_path_assertions}
 
@@ -1067,6 +1094,87 @@ corriger et obtenir des résultats Spamhaus fiables, utilisez le
 configurez les zones de liste de blocage avec clé de compte DQS et un résolveur dédié via les
 options **Blocklists** et **Nameserver** plutôt que d'interroger la zone publique
 `zen.spamhaus.org`.
+
+### Réputation du site {#site-reputation}
+
+*Depuis la v0.79.* Un contrôle `reputation` cherche une page dans une liste de
+sites dangereux : logiciels malveillants, hameçonnage et logiciels indésirables.
+Un site piraté répond souvent toujours 200 avec un certificat valide : tous les
+autres contrôles restent verts alors que les navigateurs affichent une alerte
+rouge à la place de la page.
+
+| Option | Description | Défaut |
+|--------|-------------|---------|
+| `url` | Page à consulter. Un simple nom d'hôte devient `https://<hôte>/` | - (requis) |
+| `apiKey` | Clé du fournisseur. Secrète, accepte `${param:…}` et `${env:…}` | - (requis) |
+| `provider` | `google-web-risk`, ou `virustotal` sur un serveur auto-hébergé | `google-web-risk` |
+| `minDetections` | VirusTotal seulement : nombre de moteurs devant signaler la page pour qu'elle soit indisponible (1 à 20) | `2` |
+| `timeout` | Par appel (max `30s`) | `10s` |
+
+Le contrôle s'exécute toutes les 6 heures par défaut (au plus une fois par heure)
+et ouvre son incident dès le premier résultat listé, sans période de
+confirmation. L'URL est envoyée au fournisseur : elle doit être publique, sans
+identifiants, sans adresse privée ou de bouclage, et avec un nom d'hôte
+contenant un point.
+
+#### Obtenir une clé Google Web Risk {#site-reputation-key}
+
+1. Créez ou choisissez un projet dans la [console Google Cloud](https://console.cloud.google.com/).
+2. Activez la facturation. Les 100 000 premières consultations de chaque mois sont gratuites.
+3. Activez l'**API Web Risk**.
+4. Créez une clé d'API et limitez-la à l'API Web Risk.
+
+Avant d'activer la protection, sachez que les listes de Google ne sont pas
+complètes : certains sites à risque peuvent ne pas être identifiés, et certains
+sites sûrs peuvent l'être par erreur.
+
+| Réponse de Web Risk | Statut |
+|---|---|
+| Sur aucune liste | **Disponible** |
+| Au moins un type de menace | **Indisponible** |
+| 400, 401 ou 403 (clé erronée ou restreinte, API ou facturation désactivée) | **Erreur** |
+| 429, 5xx, délai dépassé, panne réseau, réponse illisible | **Avertissement** (vérification impossible, pas d'incident) |
+
+Une page listée se lit ainsi (en anglais) : « acme.com may be unsafe: Google
+lists it for possible phishing. Advisory provided by Google:
+https://docs.cloud.google.com/web-risk/docs/advisory ».
+
+**Quota et coût.** Une exécution fait une consultation. À une exécution toutes les
+6 heures, un contrôle en fait environ 120 par mois : les 100 000 gratuites
+couvrent environ 830 contrôles exécutés depuis une région. Au-delà, Google
+facture 0,50 $ les 1 000. Chaque région fait sa propre consultation pour la même
+réponse : n'en utilisez qu'une.
+
+#### VirusTotal (auto-hébergé uniquement) {#site-reputation-virustotal}
+
+Sur un serveur auto-hébergé, vous pouvez choisir `virustotal` avec votre propre
+clé. La version hébergée de SolidPing ne le propose pas.
+
+La clé VirusTotal gratuite est réservée à un usage personnel et non commercial.
+Utilisez une clé premium pour surveiller un site professionnel. VirusTotal ajoute
+l'adresse à son jeu de données : n'en utilisez pas une contenant quoi que ce soit
+de confidentiel ([source](https://docs.virustotal.com/reference/urls-analyse)).
+
+VirusTotal répond avec sa dernière analyse enregistrée. S'il n'y en a pas, ou si
+elle a plus de 24 heures, l'exécution en demande une nouvelle sans l'attendre :
+la suivante la lira. Une exécution fait au plus 2 requêtes, une clé gratuite
+(500 par jour, 4 par minute) couvre donc environ 60 contrôles toutes les 6
+heures, s'ils ne s'exécutent pas tous en même temps.
+
+| Analyse VirusTotal | Statut |
+|---|---|
+| Aucun moteur ne la juge malveillante ou suspecte | **Disponible** |
+| Au moins `minDetections` moteurs la jugent malveillante | **Indisponible** |
+| Moins de moteurs que cela, ou seulement des suspicions | **Avertissement** (un seul moteur se trompe souvent) |
+| Pas encore d'analyse, une est demandée | **Avertissement** |
+| 401 ou 403 | **Erreur** |
+| 429, 5xx, délai dépassé, panne réseau, réponse illisible | **Avertissement** |
+
+#### Ce qu'il ne fait pas {#what-it-does-not-do}
+
+Le contrôle n'analyse pas votre site. Il demande au fournisseur ce qu'il sait
+d'une URL, et une page d'accueil saine ne prouve pas que toutes les pages du site
+le sont.
 
 ## Bases de données {#database-checks}
 
@@ -2863,7 +2971,7 @@ Tous les types de contrôles prennent en charge ces options communes :
 | `description` | Description | - |
 | `enabled` | Activer/désactiver le contrôle | `true` |
 | `period` | Intervalle du contrôle | `60s` pour la plupart des types (par exemple `5m` pour DNS, `6h` pour SSL) |
-| `timeout` | Délai d'expiration de la requête | Dépend du type |
+| `timeout` | Délai d'expiration de la requête, voir [Délai d'expiration](#check-timeout) | Dépend du type |
 | `regions` | Régions de workers d'où exécuter | Placement automatique sur 2 régions, voir [Placement régional](./region-placement.md) |
 | `confirmationPeriodSeconds` | Secondes d'échecs avant l'ouverture d'un incident (`0` = au premier échec) | `120` |
 | `recoveryPeriodSeconds` | Secondes de résultats réussis avant la résolution de l'incident (`0` = au premier succès) | `120` |
@@ -2873,6 +2981,21 @@ Tous les types de contrôles prennent en charge ces options communes :
 
 Escalade, contrôles avec plusieurs régions (`failQuorum`) et backoff de flapping : voir
 [Incidents](./incidents.md#thresholds).
+
+### Délai d'expiration {#check-timeout}
+
+Un `timeout` que vous réglez est appliqué tel quel. Sans réglage, SolidPing adapte le délai
+au contrôle : 3 fois sa durée habituelle, avec un minimum de 5 secondes et un maximum de
+15 secondes.
+
+Quand une exécution est coupée par un délai adapté de moins de 15 secondes, le contrôle est
+relancé aussitôt avec les 15 secondes complètes, et seule cette deuxième exécution est
+enregistrée. Une cible plus lente que d'habitude n'est donc pas signalée en échec. Un échec
+qui n'est pas un délai dépassé (connexion refusée, mauvaise valeur) est enregistré tout de
+suite.
+
+Les contrôles JavaScript, SMTP et ICMP, ainsi que ceux qui gardent une connexion ouverte
+avec un broker, ne sont pas relancés.
 
 ### Version d'IP {#ip-version}
 
