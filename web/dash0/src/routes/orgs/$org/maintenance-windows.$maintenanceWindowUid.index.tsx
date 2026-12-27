@@ -370,7 +370,9 @@ function MaintenanceWindowDetailPage() {
                 {occurrences.map((o) => (
                   <li key={o.startAt} className="text-muted-foreground">
                     {formatOccurrenceDate(o.startAt)} – {""}
-                    {o.endAt ? formatOccurrenceDate(o.endAt) : "—"}
+                    {o.endAt
+                      ? formatOccurrenceDate(o.endAt)
+                      : t("maintenanceWindows:detail.noEndTime")}
                   </li>
                 ))}
               </ul>
