@@ -414,11 +414,7 @@ test.describe("Maintenance windows", () => {
 
     // Pick UTC via the searchable combobox; the reset link appears.
     await page.getByTestId("mw-timezone-select").click();
-    await page
-      .getByRole("combobox")
-      .or(page.locator("input"))
-      .first()
-      .fill("UTC");
+    await page.locator("[cmdk-input]").fill("UTC");
     await page.getByRole("option", { name: "UTC", exact: true }).click();
     await expect(page.getByTestId("mw-timezone-select")).toContainText("UTC");
     await expect(page.getByTestId("mw-timezone-use-browser")).toBeVisible();
@@ -426,13 +422,30 @@ test.describe("Maintenance windows", () => {
       "America/New_York",
     );
 
-    // The wall clock is re-read in the picked zone: 02:00 UTC stays 02:00.
-    await expect(page.getByTestId("mw-start-utc")).toContainText("02:00");
+    // Switching the picker preserves the instants: 02:00 New York (07:00
+    // UTC) converts to 07:00 wall clock in UTC; the UTC equivalents are
+    // unchanged.
+    await expect(page.getByTestId("mw-start-input")).toHaveValue(
+      "2030-01-01T07:00",
+    );
+    await expect(page.getByTestId("mw-end-input")).toHaveValue(
+      "2030-01-01T07:30",
+    );
+    await expect(page.getByTestId("mw-start-utc")).toContainText("07:00");
+    await expect(page.getByTestId("mw-end-utc")).toContainText("07:30");
 
-    // Reset back to the browser zone.
+    // Reset back to the browser zone: wall clock is converted back to
+    // 02:00 / 02:30 New York; the reset link disappears.
     await page.getByTestId("mw-timezone-use-browser").click();
     await expect(page.getByTestId("mw-timezone-use-browser")).toHaveCount(0);
+    await expect(page.getByTestId("mw-start-input")).toHaveValue(
+      "2030-01-01T02:00",
+    );
+    await expect(page.getByTestId("mw-end-input")).toHaveValue(
+      "2030-01-01T02:30",
+    );
     await expect(page.getByTestId("mw-start-utc")).toContainText("07:00");
+    await expect(page.getByTestId("mw-end-utc")).toContainText("07:30");
 
     await page.screenshot({
       path: `${SCREENSHOT_DIR}/maintenance-windows-timezone-picker.png`,
