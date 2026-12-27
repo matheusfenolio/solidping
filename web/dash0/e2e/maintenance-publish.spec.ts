@@ -75,6 +75,84 @@ test.describe("Maintenance windows published on status pages", () => {
     expect(body.statusPageUids).toEqual([statusPage.uid]);
   });
 
+  // Issue #1877: a status page whose name is an emoji only (e.g. "⭐") must
+  // render in the maintenance window's "Publish on status pages" list. A
+  // `leading-none` label gives the glyph a 14px line box, which some
+  // platforms paint nothing into; the label uses a normal line height and the
+  // bounding box height is the paint proxy asserted here.
+  test("renders an emoji-only page name in the publish list", async ({
+    authenticatedPage,
+  }) => {
+    const page = authenticatedPage;
+    const token = await getAuthToken(page);
+    const tokenSuffix = `${Date.now()}`.slice(-9);
+    const slug = `e2e-emoji-${tokenSuffix}`;
+    const headers = { Authorization: `Bearer ${token}` };
+    let windowUid: string | undefined;
+    let pageUid: string | undefined;
+
+    try {
+      const res = await page.request.post(
+        `${API_BASE}/api/v1/orgs/test/status-pages`,
+        {
+          headers,
+          data: {
+            name: "⭐",
+            slug,
+            visibility: "public",
+            autoPublish: false,
+          },
+        },
+      );
+      expect(res.ok(), await res.text()).toBeTruthy();
+      const statusPage = await res.json();
+      pageUid = statusPage.uid;
+
+      await page.goto("orgs/test/maintenance-windows/new");
+      await page.waitForLoadState("networkidle");
+
+      const label = page.locator(`label[for="mw-page-${statusPage.uid}"]`);
+      await expect(label).toContainText("⭐");
+      await expect(label).toBeVisible();
+      const box = await label.boundingBox();
+      expect(box).not.toBeNull();
+      expect(box!.height).toBeGreaterThanOrEqual(18);
+
+      await page.getByTestId("mw-title-input").fill(`e2e emoji ${tokenSuffix}`);
+      await page.getByTestId("mw-start-input").fill("2030-01-01T02:00");
+      await page.getByTestId("mw-end-input").fill("2030-01-01T04:00");
+
+      const checkbox = page.getByTestId(`maintenance-status-page-${slug}`);
+      await checkbox.click();
+      await expect(checkbox).toBeChecked();
+
+      await page.getByTestId("mw-submit-button").click();
+      await page.waitForURL(/\/maintenance-windows\/[^/]+$/, {
+        timeout: 10000,
+      });
+      windowUid = page.url().split("/").pop()!;
+
+      const published = page.getByTestId("mw-detail-published-pages");
+      await expect(published).toBeVisible();
+      await expect(page.getByTestId(`mw-detail-page-${slug}`)).toContainText(
+        "⭐",
+      );
+    } finally {
+      if (windowUid) {
+        await page.request.delete(
+          `${API_BASE}/api/v1/orgs/test/maintenance-windows/${windowUid}`,
+          { headers },
+        );
+      }
+      if (pageUid) {
+        await page.request.delete(
+          `${API_BASE}/api/v1/orgs/test/status-pages/${pageUid}`,
+          { headers },
+        );
+      }
+    }
+  });
+
   test("sets the page's maintenance horizons", async ({ authenticatedPage }) => {
     const page = authenticatedPage;
     const suffix = Date.now().toString().slice(-9);

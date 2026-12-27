@@ -758,7 +758,10 @@ export function MaintenanceWindowForm({
               </p>
             ) : (
               statusPages.map((page) => (
-                <div key={page.uid} className="flex items-center gap-2">
+                <div
+                  key={page.uid}
+                  className="flex min-h-6 cursor-pointer items-center gap-2"
+                >
                   <Checkbox
                     id={`mw-page-${page.uid}`}
                     data-testid={`maintenance-status-page-${page.slug}`}
@@ -771,7 +774,12 @@ export function MaintenanceWindowForm({
                       )
                     }
                   />
-                  <Label htmlFor={`mw-page-${page.uid}`}>{page.name}</Label>
+                  <Label
+                    htmlFor={`mw-page-${page.uid}`}
+                    className="font-normal leading-normal break-words"
+                  >
+                    {page.name}
+                  </Label>
                 </div>
               ))
             )}
