@@ -225,7 +225,11 @@ test.describe("Public status page - maintenance blocks", () => {
 
       const upcoming = page.getByTestId("maintenance-upcoming");
       await expect(upcoming).toContainText(`E2E open upcoming ${suffix}`);
-      await expect(upcoming).not.toContainText("-");
+      // No start-end range separator. A plain hyphen string would not work:
+      // Playwright normalizes (trims) the expected text, so " - " collapses
+      // to "-" and matches the viewer's timezone offset (e.g. "GMT-3"). Use
+      // a regex requiring whitespace around the separator instead.
+      await expect(upcoming).not.toContainText(/\s[-–—]\s|\s→\s/);
     } finally {
       for (const path of created.reverse()) {
         await request
