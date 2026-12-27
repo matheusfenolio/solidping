@@ -40,21 +40,31 @@ function wallFormatter(tz: string): Intl.DateTimeFormat {
   return fmt;
 }
 
+export function normalizeWallClockHour(w: WallClock): WallClock {
+  if (w.hour !== 24) return w;
+  // h24 runtimes render midnight as hour 24 *with the previous day's date*;
+  // treat it as 00:00 of the following day.
+  const next = new Date(Date.UTC(w.year, w.month - 1, w.day + 1));
+  return {
+    year: next.getUTCFullYear(),
+    month: next.getUTCMonth() + 1,
+    day: next.getUTCDate(),
+    hour: 0,
+    minute: w.minute,
+  };
+}
+
 function wallInTz(tz: string, instantMs: number): WallClock {
   const parts = wallFormatter(tz).formatToParts(new Date(instantMs));
   const get = (type: string) =>
     Number(parts.find((p) => p.type === type)?.value);
-  let hour = get("hour");
-  // en-US with hour12: false can still yield "24" at midnight in some runtimes
-  // (hourCycle h23 vs h24); normalize to 0.
-  if (hour === 24) hour = 0;
-  return {
+  return normalizeWallClockHour({
     year: get("year"),
     month: get("month"),
     day: get("day"),
-    hour,
+    hour: get("hour"),
     minute: get("minute"),
-  };
+  });
 }
 
 // Nominal UTC ms of a wall clock read as if it were UTC.

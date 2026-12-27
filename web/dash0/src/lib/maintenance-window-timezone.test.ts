@@ -3,6 +3,7 @@ import {
   addMinutesWall,
   defaultEndInput,
   defaultStartInput,
+  normalizeWallClockHour,
   formatUtcEquivalent,
   getTimezones,
   timezoneOptions,
@@ -170,5 +171,45 @@ describe("timezoneOptions", () => {
     expect(real[0]).toBe("UTC");
     expect(real.filter((tz) => tz === "UTC")).toHaveLength(1);
     expect(real).toContain("Europe/Paris");
+  });
+});
+
+describe("normalizeWallClockHour", () => {
+  it("leaves a normal wall clock untouched", () => {
+    expect(
+      normalizeWallClockHour({
+        year: 2026,
+        month: 3,
+        day: 1,
+        hour: 9,
+        minute: 5,
+      }),
+    ).toEqual({ year: 2026, month: 3, day: 1, hour: 9, minute: 5 });
+  });
+
+  it("maps h24 midnight to 00:00 of the following day", () => {
+    // Some runtimes (hourCycle h24) render midnight as hour 24 with the
+    // previous day's date parts; normalization must advance the date.
+    expect(
+      normalizeWallClockHour({
+        year: 2026,
+        month: 3,
+        day: 1,
+        hour: 24,
+        minute: 0,
+      }),
+    ).toEqual({ year: 2026, month: 3, day: 2, hour: 0, minute: 0 });
+  });
+
+  it("rolls over month and year boundaries", () => {
+    expect(
+      normalizeWallClockHour({
+        year: 2026,
+        month: 12,
+        day: 31,
+        hour: 24,
+        minute: 30,
+      }),
+    ).toEqual({ year: 2027, month: 1, day: 1, hour: 0, minute: 30 });
   });
 });

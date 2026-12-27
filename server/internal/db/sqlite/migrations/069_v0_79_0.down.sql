@@ -3,6 +3,8 @@
 -- Lossy by design: open-ended windows (NULL end_at) cannot keep their NULL
 -- under the restored NOT NULL constraint, so each one gets end_at = start_at
 -- + 1 second (the shortest representable window) before the table is rebuilt.
+-- The rebuilt value keeps the stored RFC 3339 UTC shape (fractional seconds
+-- via %f) and is strictly after start_at, satisfying the table's check.
 
 PRAGMA foreign_keys=OFF;
 
@@ -35,7 +37,7 @@ insert into maintenance_windows_new (
 )
 select
   uid, organization_uid, title, description, start_at,
-  coalesce(end_at, datetime(substr(start_at, 1, 19), '+1 second')), recurrence,
+  coalesce(end_at, strftime('%Y-%m-%dT%H:%M:%fZ', substr(start_at, 1, 19), '+1 second')), recurrence,
   recurrence_end, slug, managed_by, created_by, created_at, updated_at,
   deleted_at, notify_subscribers, subscribers_notified_at
 from maintenance_windows;
@@ -45,7 +47,7 @@ alter table maintenance_windows_new rename to maintenance_windows;
 
 create index idx_mw_org on maintenance_windows (organization_uid) where deleted_at is null;
 create index idx_mw_active on maintenance_windows (organization_uid, start_at, end_at) where deleted_at is null;
-create unique index if not exists idx_maintenance_windows_org_slug
+create unique index idx_maintenance_windows_org_slug
     on maintenance_windows (organization_uid, slug)
     where slug is not null and deleted_at is null;
 

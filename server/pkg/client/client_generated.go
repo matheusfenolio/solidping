@@ -8676,7 +8676,7 @@ type CreateMaintenanceWindowRequest struct {
 	Description *string `json:"description,omitempty"`
 
 	// EndAt When the window ends. Required for recurring windows (daily/weekly/monthly) and must be after startAt; omit for a one-time window to make it open-ended (null endAt).
-	EndAt *time.Time `json:"endAt,omitempty"`
+	EndAt *time.Time `json:"endAt"`
 
 	// NotifySubscribers Mail the subscribers of the selected pages once, when the window is published. Pages added later are not notified; editing the dates does not re-notify.
 	NotifySubscribers *bool `json:"notifySubscribers,omitempty"`

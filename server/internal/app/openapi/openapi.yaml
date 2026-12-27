@@ -25376,6 +25376,7 @@ components:
         endAt:
           type: string
           format: date-time
+          nullable: true
           description: >-
             When the window ends. Required for recurring windows
             (daily/weekly/monthly) and must be after startAt; omit for a

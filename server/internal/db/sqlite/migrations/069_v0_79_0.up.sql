@@ -56,7 +56,7 @@ alter table maintenance_windows_new rename to maintenance_windows;
 
 create index idx_mw_org on maintenance_windows (organization_uid) where deleted_at is null;
 create index idx_mw_active on maintenance_windows (organization_uid, start_at, end_at) where deleted_at is null;
-create unique index if not exists idx_maintenance_windows_org_slug
+create unique index idx_maintenance_windows_org_slug
     on maintenance_windows (organization_uid, slug)
     where slug is not null and deleted_at is null;
 
