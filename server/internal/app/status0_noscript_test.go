@@ -565,6 +565,8 @@ func TestBuildNoScriptView_Details(t *testing.T) {
 	r := require.New(t)
 
 	start := time.Date(2026, 12, 8, 1, 0, 0, 0, time.UTC)
+	start1h := start.Add(time.Hour)
+	start2 := start.Add(2 * time.Hour)
 	page := statuspages.StatusPageResponse{
 		Name:          "Acme",
 		Slug:          "public",
@@ -602,8 +604,8 @@ func TestBuildNoScriptView_Details(t *testing.T) {
 			},
 		}},
 		Maintenance: &statuspages.PublicMaintenanceBlocks{
-			Ongoing:  []statuspages.PublicMaintenance{{Title: "Upgrade", StartsAt: start, EndsAt: start.Add(time.Hour)}},
-			Upcoming: []statuspages.PublicMaintenance{{Title: "Migration", StartsAt: start, EndsAt: start.Add(2 * time.Hour)}},
+			Ongoing:  []statuspages.PublicMaintenance{{Title: "Upgrade", StartsAt: start, EndsAt: &start1h}},
+			Upcoming: []statuspages.PublicMaintenance{{Title: "Migration", StartsAt: start, EndsAt: &start2}},
 		},
 	}
 
