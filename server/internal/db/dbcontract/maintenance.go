@@ -35,6 +35,31 @@ func runMaintenanceWindows(t *testing.T, fix *fixture) {
 	must.NoError(err)
 	must.Empty(active, "a window starting in an hour is not active yet")
 
+	runMaintenanceWindowLinks(t, fix, win)
+
+	title := "DB upgrade (extended)"
+	end := now.Add(3 * time.Hour)
+	must.NoError(svc.UpdateMaintenanceWindow(ctx, win.UID, &models.MaintenanceWindowUpdate{Title: &title, EndAt: &end}))
+	got, err = svc.GetMaintenanceWindow(ctx, fix.org.UID, win.UID)
+	must.NoError(err)
+	must.Equal(title, got.Title)
+
+	runMaintenanceWindowClear(t, fix, win.UID)
+	runMaintenanceWindowStatusPages(t, fix, win.UID)
+	runMaintenanceWindowOpenEnded(t, fix)
+
+	must.NoError(svc.DeleteMaintenanceWindow(ctx, fix.org.UID, win.UID))
+	_, err = svc.GetMaintenanceWindow(ctx, fix.org.UID, win.UID)
+	must.Error(err)
+}
+
+func runMaintenanceWindowLinks(t *testing.T, fix *fixture, win *models.MaintenanceWindow) {
+	t.Helper()
+
+	ctx := t.Context()
+	must := require.New(t)
+	svc := fix.svc
+
 	group := models.NewCheckGroup(fix.org.UID, "Maintenance group", "maintenance-group")
 	must.NoError(svc.CreateCheckGroup(ctx, group))
 
@@ -52,21 +77,6 @@ func runMaintenanceWindows(t *testing.T, fix *fixture) {
 	links, err = svc.ListMaintenanceWindowChecks(ctx, win.UID)
 	must.NoError(err)
 	must.Len(links, 1)
-
-	title := "DB upgrade (extended)"
-	end := now.Add(3 * time.Hour)
-	must.NoError(svc.UpdateMaintenanceWindow(ctx, win.UID, &models.MaintenanceWindowUpdate{Title: &title, EndAt: &end}))
-	got, err = svc.GetMaintenanceWindow(ctx, fix.org.UID, win.UID)
-	must.NoError(err)
-	must.Equal(title, got.Title)
-
-	runMaintenanceWindowClear(t, fix, win.UID)
-	runMaintenanceWindowStatusPages(t, fix, win.UID)
-	runMaintenanceWindowOpenEnded(t, fix)
-
-	must.NoError(svc.DeleteMaintenanceWindow(ctx, fix.org.UID, win.UID))
-	_, err = svc.GetMaintenanceWindow(ctx, fix.org.UID, win.UID)
-	must.Error(err)
 }
 
 func runMaintenanceWindowClear(t *testing.T, fix *fixture, uid string) {
