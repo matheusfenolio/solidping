@@ -636,6 +636,47 @@ func TestBuildNoScriptView_Details(t *testing.T) {
 	r.Empty(buildNoScriptView(&page, "acme", start).Logo)
 }
 
+// TestBuildNoScriptView_OpenEndedMaintenance pins the open-ended window
+// rendering: an ongoing window says "until further notice", an upcoming one
+// shows the start time only. A nil EndsAt used to panic here (#1877).
+func TestBuildNoScriptView_OpenEndedMaintenance(t *testing.T) {
+	t.Parallel()
+	r := require.New(t)
+
+	start := time.Date(2026, 12, 8, 1, 0, 0, 0, time.UTC)
+	closed := time.Date(2026, 12, 8, 3, 0, 0, 0, time.UTC)
+
+	page := statuspages.StatusPageResponse{
+		Name: "Acme", Slug: "public", Enabled: true,
+		Visibility: models.StatusPageVisibilityPublic,
+		Language:   strPtr("fr-FR"),
+		Maintenance: &statuspages.PublicMaintenanceBlocks{
+			Ongoing: []statuspages.PublicMaintenance{{
+				Title: "Open upgrade", StartsAt: start, // no EndsAt
+			}},
+			Upcoming: []statuspages.PublicMaintenance{{
+				Title: "Open migration", StartsAt: closed, // no EndsAt
+			}, {
+				Title: "Closed migration", StartsAt: closed, EndsAt: &closed,
+			}},
+		},
+	}
+
+	view := buildNoScriptView(&page, "acme", start)
+
+	r.Equal([]noScriptMaintenance{{Title: "Open upgrade", When: "Jusqu'à nouvel ordre"}}, view.Ongoing)
+	r.Equal([]noScriptMaintenance{
+		{Title: "Open migration", When: "2026-12-08 03:00 UTC"},
+		{Title: "Closed migration", When: "2026-12-08 03:00 UTC → 2026-12-08 03:00 UTC"},
+	}, view.Upcoming)
+
+	// The rendered HTML carries the label too (not just the view struct).
+	// The rendered HTML carries the label too (not just the view struct).
+	html := injectStatus0NoScript(noScriptTestRequest(t),
+		"<html><head></head><body></body></html>", &page, "acme")
+	r.Contains(html, "Jusqu&#39;à nouvel ordre")
+}
+
 // TestServeStatus0IndexForCustomHost_NoScript checks the custom-domain shell:
 // the public page gets the snapshot, the password page does not.
 func TestServeStatus0IndexForCustomHost_NoScript(t *testing.T) {
