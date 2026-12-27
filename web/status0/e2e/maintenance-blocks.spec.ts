@@ -159,6 +159,83 @@ test.describe("Public status page - maintenance blocks", () => {
     }
   });
 
+  test("open-ended windows: ongoing says until-further-notice, upcoming shows start only", async ({
+    page,
+    request,
+  }) => {
+    // Issue #1877: a one-time window can have no end (endAt null). Requires
+    // the Lane A backend that accepts a null/omitted endAt for recurrence
+    // "none" — until that lands, the create below fails validation.
+    const fx = await seedPage(request);
+    // Override the seeded windows with open-ended ones.
+    const list = await request.get(
+      `${BASE}/api/v1/orgs/${fx.org}/maintenance-windows?limit=100`,
+      { headers: { Authorization: `Bearer ${fx.token}` } },
+    );
+    const windows = (
+      (await list.json()) as { data: Array<{ uid: string; statusPageUids: string[] }> }
+    ).data;
+    for (const w of windows.filter((x) =>
+      x.statusPageUids.includes(fx.statusPageUid),
+    )) {
+      const res = await request.patch(
+        `${BASE}/api/v1/orgs/${fx.org}/maintenance-windows/${w.uid}`,
+        { headers: { Authorization: `Bearer ${fx.token}` }, data: { statusPageUids: [] } },
+      );
+      expect(res.status(), await res.text()).toBeLessThan(300);
+    }
+
+    const now = Date.now();
+    const suffix = Date.now().toString().slice(-8);
+    const created: string[] = [];
+    for (const [title, start] of [
+      [`E2E open ongoing ${suffix}`, now - 30 * 60_000],
+      [`E2E open upcoming ${suffix}`, now + 2 * 60 * 60_000],
+    ] as const) {
+      const res = await request.post(
+        `${BASE}/api/v1/orgs/${fx.org}/maintenance-windows`,
+        {
+          headers: { Authorization: `Bearer ${fx.token}` },
+          data: {
+            title,
+            description: "open-ended",
+            startAt: new Date(start).toISOString(),
+            endAt: null,
+            recurrence: "none",
+            statusPageUids: [fx.statusPageUid],
+          },
+        },
+      );
+      expect(res.status(), await res.text()).toBeLessThan(300);
+      const body = (await res.json()) as { uid: string };
+      created.push(
+        `/api/v1/orgs/${fx.org}/maintenance-windows/${body.uid}`,
+      );
+    }
+
+    try {
+      await page.goto(fx.url);
+
+      const ongoing = page.getByTestId("maintenance-ongoing");
+      await expect(ongoing).toBeVisible();
+      await expect(ongoing).toContainText(`E2E open ongoing ${suffix}`);
+      // Open-ended ongoing: no "Ends ..." line, the notice copy instead.
+      await expect(ongoing).not.toContainText("Ends");
+      await expect(ongoing).toContainText("Until further notice");
+
+      const upcoming = page.getByTestId("maintenance-upcoming");
+      await expect(upcoming).toContainText(`E2E open upcoming ${suffix}`);
+      await expect(upcoming).not.toContainText("-");
+    } finally {
+      for (const path of created.reverse()) {
+        await request
+          .delete(`${BASE}${path}`, { headers: { Authorization: `Bearer ${fx.token}` } })
+          .catch(() => {});
+      }
+      await fx.cleanup();
+    }
+  });
+
   test("0 days hides the upcoming and past blocks", async ({ page, request }) => {
     const fx = await seedPage(request);
     try {
